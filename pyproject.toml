@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orchcli"
+version = "1.0.0"
+description = "ORCHCLI - a terminal-native, provider-agnostic AI coding assistant."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "ORCHCLI Contributors" }]
+keywords = ["ai", "cli", "coding-assistant", "agent", "llm"]
+
+# Core runs with ZERO hard third-party dependencies (pure stdlib).
+# The libraries below are OPTIONAL enhancements, enabled when installed.
+dependencies = []
+
+[project.optional-dependencies]
+# Pretty terminal UI
+ui = ["rich>=13.0"]
+# Multi-provider LLM access
+llm = ["litellm>=1.40"]
+# Git intelligence (Phase 3)
+git = ["GitPython>=3.1"]
+# Everything
+all = ["rich>=13.0", "litellm>=1.40", "GitPython>=3.1"]
+# Development
+dev = ["pytest>=7.0", "ruff", "black", "mypy"]
+
+[project.scripts]
+orch = "orchcli.cli.main:main"
+
+[project.urls]
+Homepage = "https://github.com/orchcli/orchcli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["orchcli*"]
+
+[tool.setuptools.package-data]
+orchcli = ["prompts/*.md", "py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

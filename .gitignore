@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+build/
+dist/
+.eggs/
+
+# Virtual envs
+.venv/
+venv/
+env/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ORCHCLI local data (when run inside a project)
+.orchcli/
+*.orchcli.json
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
