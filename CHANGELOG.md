@@ -4,6 +4,29 @@ All notable changes to ORCHCLI are documented in this file. The format is based
 on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-06-23
+
+Interactive terminal experience and autonomous mode.
+
+### Added
+- **Arrow-key menus** (dependency-free): `orch provider use` now lets you pick a
+  provider with Up/Down + Enter instead of printing a table.
+- **Secure key entry**: after selecting a provider you're prompted for the API
+  key (hidden input), stored in `~/.orchcli/credentials.json` with `0600`
+  permissions and kept out of `config.json`. Environment variables still win.
+- **Model selection**: pick a model from a per-provider catalog (or enter a
+  custom one). Offered on `orch` startup and via the `/model` command.
+- **Slash commands** in chat: press `/` to open a command menu. Commands:
+  `/model`, `/provider`, `/auto`, `/context`, `/clear`, `/info`, `/help`,
+  `/exit`.
+- **Autonomous mode**: `--auto` (alias `--yolo`) on `chat`/`run`/`fix`/`plan`,
+  and a `/auto` toggle in chat, run mutating actions without confirmation.
+- Startup banner shows the active provider, model, and mode.
+
+### Notes
+- All interactive widgets fall back to numbered prompts / `input()` when stdin
+  or stdout is not a TTY, so pipes, CI, and scripts keep working.
+
 ## [1.0.0] - 2026-06-23
 
 First production release. Phases 1-4 complete.

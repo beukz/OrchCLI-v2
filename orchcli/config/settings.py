@@ -32,6 +32,7 @@ class ProviderSpec:
     base_url_env: Optional[str] = None
     default_base_url: Optional[str] = None
     requires_api_key: bool = True
+    common_models: tuple[str, ...] = ()
 
     def qualified_model(self, model: str) -> str:
         """Return the LiteLLM-qualified model identifier for ``model``."""
@@ -50,54 +51,114 @@ PROVIDER_CATALOG: dict[str, ProviderSpec] = {
         base_url_env="OLLAMA_API_BASE",
         default_base_url="http://localhost:11434",
         requires_api_key=False,
+        common_models=(
+            "llama3.1",
+            "llama3.2",
+            "qwen2.5-coder",
+            "deepseek-coder-v2",
+            "codellama",
+            "mistral",
+            "phi3",
+        ),
     ),
     "openrouter": ProviderSpec(
         name="openrouter",
         litellm_prefix="openrouter",
         default_model="anthropic/claude-3.5-sonnet",
         api_key_env="OPENROUTER_API_KEY",
+        common_models=(
+            "anthropic/claude-3.5-sonnet",
+            "anthropic/claude-3.7-sonnet",
+            "openai/gpt-4o",
+            "openai/gpt-4o-mini",
+            "google/gemini-2.0-flash-001",
+            "meta-llama/llama-3.3-70b-instruct",
+            "deepseek/deepseek-chat",
+        ),
     ),
     "openai": ProviderSpec(
         name="openai",
         litellm_prefix="openai",
         default_model="gpt-4o",
         api_key_env="OPENAI_API_KEY",
+        common_models=(
+            "gpt-4o",
+            "gpt-4o-mini",
+            "gpt-4.1",
+            "gpt-4-turbo",
+            "o1",
+            "o1-mini",
+            "gpt-3.5-turbo",
+        ),
     ),
     "anthropic": ProviderSpec(
         name="anthropic",
         litellm_prefix="anthropic",
         default_model="claude-3-5-sonnet-latest",
         api_key_env="ANTHROPIC_API_KEY",
+        common_models=(
+            "claude-3-7-sonnet-latest",
+            "claude-3-5-sonnet-latest",
+            "claude-3-5-haiku-latest",
+            "claude-3-opus-latest",
+        ),
     ),
     "gemini": ProviderSpec(
         name="gemini",
         litellm_prefix="gemini",
         default_model="gemini-1.5-pro",
         api_key_env="GEMINI_API_KEY",
+        common_models=(
+            "gemini-2.0-flash",
+            "gemini-1.5-pro",
+            "gemini-1.5-flash",
+        ),
     ),
     "deepseek": ProviderSpec(
         name="deepseek",
         litellm_prefix="deepseek",
         default_model="deepseek-chat",
         api_key_env="DEEPSEEK_API_KEY",
+        common_models=(
+            "deepseek-chat",
+            "deepseek-reasoner",
+            "deepseek-coder",
+        ),
     ),
     "mistral": ProviderSpec(
         name="mistral",
         litellm_prefix="mistral",
         default_model="mistral-large-latest",
         api_key_env="MISTRAL_API_KEY",
+        common_models=(
+            "mistral-large-latest",
+            "mistral-small-latest",
+            "codestral-latest",
+        ),
     ),
     "groq": ProviderSpec(
         name="groq",
         litellm_prefix="groq",
         default_model="llama-3.3-70b-versatile",
         api_key_env="GROQ_API_KEY",
+        common_models=(
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+            "mixtral-8x7b-32768",
+            "gemma2-9b-it",
+        ),
     ),
     "together": ProviderSpec(
         name="together",
         litellm_prefix="together_ai",
         default_model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
         api_key_env="TOGETHER_API_KEY",
+        common_models=(
+            "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+            "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+            "Qwen/Qwen2.5-Coder-32B-Instruct",
+            "mistralai/Mixtral-8x7B-Instruct-v0.1",
+        ),
     ),
     "openai-compatible": ProviderSpec(
         name="openai-compatible",
@@ -106,6 +167,10 @@ PROVIDER_CATALOG: dict[str, ProviderSpec] = {
         api_key_env="OPENAI_COMPATIBLE_API_KEY",
         base_url_env="OPENAI_COMPATIBLE_BASE_URL",
         requires_api_key=False,
+        common_models=(
+            "gpt-3.5-turbo",
+            "gpt-4o",
+        ),
     ),
 }
 
@@ -177,7 +242,11 @@ class Settings:
         spec = self.provider_spec()
         if not spec.api_key_env:
             return None
-        return os.environ.get(spec.api_key_env)
+        env_value = os.environ.get(spec.api_key_env)
+        if env_value:
+            return env_value
+        # Fall back to the on-disk credential store (written by `orch provider use`).
+        return load_credentials().get(spec.api_key_env)
 
     def has_credentials(self) -> bool:
         spec = self.provider_spec()
@@ -245,3 +314,50 @@ def save_settings(settings: Settings, path: Optional[Path] = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(settings.to_dict(), indent=2) + "\n", encoding="utf-8")
     return path
+
+
+# --------------------------------------------------------------------------- #
+# Credential store
+# --------------------------------------------------------------------------- #
+# API keys are kept out of config.json. When a user enters a key interactively
+# we persist it here with owner-only permissions. Environment variables always
+# take precedence over this file.
+def credentials_path() -> Path:
+    return config_dir() / "credentials.json"
+
+
+def load_credentials(path: Optional[Path] = None) -> dict[str, str]:
+    path = path or credentials_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v) for k, v in data.items()}
+
+
+def save_credential(env_name: str, value: str, path: Optional[Path] = None) -> Path:
+    """Store (or update) a single credential keyed by its env-var name."""
+    path = path or credentials_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    creds = load_credentials(path)
+    creds[env_name] = value
+    path.write_text(json.dumps(creds, indent=2) + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)  # owner read/write only
+    except OSError:
+        pass
+    return path
+
+
+def delete_credential(env_name: str, path: Optional[Path] = None) -> bool:
+    path = path or credentials_path()
+    creds = load_credentials(path)
+    if env_name not in creds:
+        return False
+    del creds[env_name]
+    path.write_text(json.dumps(creds, indent=2) + "\n", encoding="utf-8")
+    return True
