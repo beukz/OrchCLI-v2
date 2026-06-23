@@ -53,26 +53,49 @@ This installs the `orch` command.
 # Analyze the current project (no LLM required)
 orch analyze
 
-# Pick a provider and model
-orch provider list
-orch provider use openai
-orch config set model gpt-4o
+# Pick a provider interactively (arrow keys), enter your API key, choose a model
+orch provider use
 
-# Set your API key (resolved from the environment, never written to disk)
-export OPENAI_API_KEY=sk-...
-
-# Chat interactively
+# Start chatting — shows provider/model, offers a model picker, press '/' for commands
 orch
 
-# Or run a one-shot task
-orch run "explain how the agent loop works in this repo"
+# One-shot task, fully autonomous (no approval prompts)
+orch run "add type hints to utils.py" --auto
 ```
+
+### Interactive experience
+
+- **`orch provider use`** opens an arrow-key menu of providers. After you choose
+  one, ORCHCLI prompts for the API key (hidden input) and lets you select a
+  model. Keys are saved to `~/.orchcli/credentials.json` (`0600`), never to
+  `config.json`; environment variables always take precedence.
+- **On `orch` startup** the banner shows the active provider/model/mode and
+  offers a model picker.
+- **Slash commands**: press `/` at the chat prompt to open a command menu
+  (or type them directly):
+
+  | Command | Action |
+  |---|---|
+  | `/model` | Choose the model for the current provider |
+  | `/provider` | Switch the LLM provider (and enter a key if needed) |
+  | `/auto` | Toggle autonomous mode on/off |
+  | `/context` | Re-scan and reload project context |
+  | `/clear` | Clear the conversation history |
+  | `/info` | Show current provider, model, and mode |
+  | `/help` | List commands |
+  | `/exit` | Leave the session |
+
+- **Autonomous mode**: pass `--auto` (alias `--yolo`) to `chat`, `run`, `fix`,
+  or `plan` to let the agent apply edits and run (non-destructive) commands
+  without per-action confirmation. Destructive commands are still blocked.
+
+> All menus fall back to simple numbered prompts when not attached to a TTY
+> (pipes, CI, scripts), so automation keeps working.
 
 ### Using a local model with Ollama (no API key)
 
 ```bash
 orch provider use ollama
-orch config set model llama3.1
 orch run "summarize the project structure"
 ```
 
@@ -82,22 +105,23 @@ orch run "summarize the project structure"
 
 | Command | Description |
 |---|---|
-| `orch` / `orch chat [msg]` | Interactive chat session with the agent. |
-| `orch run "<task>"` | Run a single agent task and exit. |
+| `orch` / `orch chat [msg]` | Interactive chat: provider/model banner, slash commands, `--auto`. |
+| `orch run "<task>"` | Run a single agent task and exit (`--auto` for no prompts). |
 | `orch fix "<bug>"` | Autonomously diagnose and fix an issue (locate → diagnose → edit → verify). |
 | `orch plan "<task>" [--execute]` | Multi-agent team: plan a task, optionally execute and review it. |
 | `orch analyze [path]` | Summarize a project: stack, files, heuristic issues. |
 | `orch git status\|diff\|log` | Read-only git helpers. |
 | `orch git commit [-m msg]` | Commit staged changes; generates a Conventional Commits message if `-m` is omitted. |
 | `orch review [diff\|staged]` | Static secret scan + LLM review of changes. |
-| `orch provider list\|use <name>\|current` | Inspect or switch the active provider. |
+| `orch provider use [name]` | Switch provider — interactive menu + key entry + model pick when no name. |
+| `orch provider list\|current` | List providers / show the active one. |
 | `orch config show\|set <k> <v>\|path` | View or change configuration. |
 | `orch plugins list\|path` | List custom plugin tools. |
 | `orch audit show\|clear` | Inspect the append-only action log. |
 | `orch resume [id\|last]` | List or resume saved conversations. |
 | `orch version` | Show version and which optional extras are installed. |
 
-Global flags: `--plain` (disable Rich), `--no-color`, `--version`.
+Global flags: `--plain` (disable Rich), `--no-color`, `--auto`/`--yolo` (autonomous), `--version`.
 
 ### Examples
 
@@ -210,6 +234,7 @@ orchcli/
 ├── plugins.py     # @tool decorator + plugin loader
 ├── audit.py       # append-only audit log
 ├── ui.py          # Rich-or-plaintext terminal UI (diffs, tables, streaming)
+├── tui.py         # arrow-key menus + slash-aware input (raw TTY, with fallbacks)
 └── security.py    # command risk classification
 ```
 

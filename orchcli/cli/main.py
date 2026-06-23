@@ -18,6 +18,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="store_true", help="Show version and exit.")
     parser.add_argument("--no-color", action="store_true", help="Disable colored output.")
     parser.add_argument("--plain", action="store_true", help="Disable the Rich UI backend.")
+    parser.add_argument(
+        "--auto",
+        "--yolo",
+        dest="auto",
+        action="store_true",
+        help="Autonomous mode: run mutating actions without asking for approval.",
+    )
 
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
@@ -25,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_chat = sub.add_parser("chat", help="Start an interactive chat session.")
     p_chat.add_argument("message", nargs="?", help="Optional first message.")
     p_chat.add_argument("--no-context", action="store_true", help="Do not seed project context.")
+    p_chat.add_argument("--auto", "--yolo", dest="auto", action="store_true",
+                        default=argparse.SUPPRESS, help="Autonomous mode (no approval prompts).")
 
     # analyze
     p_analyze = sub.add_parser("analyze", help="Analyze the current project.")
@@ -45,17 +54,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_run = sub.add_parser("run", help="Run a single agent task and exit.")
     p_run.add_argument("task", help="The task description for the agent.")
     p_run.add_argument("--no-context", action="store_true", help="Do not seed project context.")
+    p_run.add_argument("--auto", "--yolo", dest="auto", action="store_true",
+                       default=argparse.SUPPRESS, help="Autonomous mode (no approval prompts).")
 
     # fix
     p_fix = sub.add_parser("fix", help="Autonomously diagnose and fix an issue.")
     p_fix.add_argument("description", help="Description of the bug or change.")
     p_fix.add_argument("--no-context", action="store_true", help="Do not seed project context.")
+    p_fix.add_argument("--auto", "--yolo", dest="auto", action="store_true",
+                       default=argparse.SUPPRESS, help="Autonomous mode (no approval prompts).")
 
     # plan (multi-agent)
     p_plan = sub.add_parser("plan", help="Plan a task with the agent team (optionally execute).")
     p_plan.add_argument("task", help="The task to plan.")
     p_plan.add_argument("--execute", action="store_true", help="Carry out the plan after creating it.")
     p_plan.add_argument("--no-review", action="store_true", help="Skip the review phase when executing.")
+    p_plan.add_argument("--auto", "--yolo", dest="auto", action="store_true",
+                        default=argparse.SUPPRESS, help="Autonomous mode (no approval prompts).")
 
     # git
     p_git = sub.add_parser("git", help="Git helpers (status, diff, log, commit).")
@@ -95,10 +110,13 @@ def main(argv: Optional[list[str]] = None) -> int:
         return commands.cmd_version(ui)
 
     command = args.command or "chat"
+    auto = getattr(args, "auto", False)
 
     try:
         if command == "chat":
-            return commands.cmd_chat(ui, getattr(args, "message", None), getattr(args, "no_context", False))
+            return commands.cmd_chat(
+                ui, getattr(args, "message", None), getattr(args, "no_context", False), auto
+            )
         if command == "analyze":
             return commands.cmd_analyze(ui, args.path)
         if command == "provider":
@@ -106,11 +124,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         if command == "config":
             return commands.cmd_config(ui, args.action, args.key, args.value)
         if command == "run":
-            return commands.cmd_run(ui, args.task, args.no_context)
+            return commands.cmd_run(ui, args.task, args.no_context, auto)
         if command == "fix":
-            return commands.cmd_fix(ui, args.description, args.no_context)
+            return commands.cmd_fix(ui, args.description, args.no_context, auto)
         if command == "plan":
-            return commands.cmd_plan(ui, args.task, args.execute, args.no_review)
+            return commands.cmd_plan(ui, args.task, args.execute, args.no_review, auto)
         if command == "git":
             return commands.cmd_git(ui, args.action, args.message)
         if command == "review":
@@ -120,7 +138,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if command == "plugins":
             return commands.cmd_plugins(ui, args.action)
         if command == "resume":
-            return commands.cmd_resume(ui, args.id)
+            return commands.cmd_resume(ui, args.id, auto)
     except KeyboardInterrupt:
         ui.dim("\nInterrupted.")
         return 130
